@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Withdrawal Process Calculator</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center;
+      padding: 24px; background: #6e231d; color: #f1efe6;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    .app {
+      width: min(100%, 480px); padding: 28px; border-radius: 20px;
+      background: #1f2219; border: 1px solid #4a4635;
+      box-shadow: 0 18px 55px rgba(0, 0, 0, 0.4);
+    }
+    h1 { margin: 0 0 8px; font-size: 25px; color: #e8dfb9; }
+    .sub { margin: 0 0 26px; color: #c2b280; font-size: 14px; }
+    label { display: block; margin: 18px 0 8px; color: #d6c79c; font-size: 14px; }
+    input[type="text"] {
+      width: 100%; min-height: 52px; padding: 14px; border-radius: 10px;
+      border: 1px solid #c2b280; background: #141813; color: #f4f2e8;
+      font: inherit; font-size: 18px; outline: none;
+    }
+    input[type="text"]::placeholder { color: #8c8264; }
+    input:focus { border-color: #4fa374; box-shadow: 0 0 0 3px rgba(79, 163, 116, 0.25); }
+    .hold-options {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px;
+    }
+    .hold-option {
+      position: relative; z-index: 1;
+      padding: 12px 6px; border-radius: 10px; border: 1px solid #5c5641;
+      background: #141813; color: #e5dec4; font: inherit; font-weight: 650;
+      font-size: 16px; cursor: pointer; transition: .15s ease;
+      -webkit-appearance: none; appearance: none;
+    }
+    .hold-option:hover { border-color: #4fa374; color: #ffffff; }
+    .hold-option[aria-pressed="true"] {
+      color: #f4f8f5; background: #2f6f4e; border-color: #56b382;
+    }
+    .result {
+      margin-top: 24px; padding: 18px; border-radius: 12px;
+      background: #12231a; border: 1px solid #3c7a59;
+    }
+    .result-top {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .result-label { color: #c2b280; font-size: 13px; }
+    .copy-btn {
+      padding: 6px 12px; border-radius: 8px; border: 1px solid #4fa374;
+      background: #1a3527; color: #d8f5e5; font: inherit; font-size: 12px;
+      font-weight: 600; cursor: pointer; transition: .15s ease;
+      -webkit-appearance: none; appearance: none;
+    }
+    .copy-btn:hover { background: #2f6f4e; color: #ffffff; }
+    .copy-btn.copied { background: #4fa374; color: #0e1b14; border-color: #8fe0b2; }
+    #output {
+      margin-top: 8px; font-weight: 750; letter-spacing: .2px;
+      color: #8fe0b2; line-height: 1.25; user-select: all; -webkit-user-select: all;
+    }
+    .result-date { display: block; font-size: 24px; }
+    .result-time { display: block; margin-top: 2px; font-size: 32px; }
+    .error { color: #ff7b76; margin-top: 12px; font-size: 13px; min-height: 18px; }
+    .hint { margin-top: 18px; color: #a89b74; font-size: 12px; line-height: 1.5; }
+    @media (max-width: 360px) {
+      .app { padding: 21px; }
+      .hold-options { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <h1>Withdrawal Process Calculator</h1>
+    <p class="sub">By Nugo</p>
+
+    <label for="startTime">Withdrawal request (UTC)</label>
+    <input id="startTime" type="text" value="" placeholder="2026-12-19 11:54:08" autocomplete="off">
+
+    <label>Hold time</label>
+    <div class="hold-options" role="group" aria-label="Hold time in hours">
+      <button class="hold-option" type="button" data-hours="2" aria-pressed="false">2</button>
+      <button class="hold-option" type="button" data-hours="4" aria-pressed="false">4</button>
+      <button class="hold-option" type="button" data-hours="9" aria-pressed="true">9</button>
+      <button class="hold-option" type="button" data-hours="16" aria-pressed="false">16</button>
+      <button class="hold-option" type="button" data-hours="24" aria-pressed="false">24</button>
+      <button class="hold-option" type="button" data-hours="48" aria-pressed="false">48</button>
+      <button class="hold-option" type="button" data-hours="72" aria-pressed="false">72</button>
+    </div>
+
+    <section class="result" aria-live="polite">
+      <div class="result-top">
+        <div class="result-label">RESULT (UTC)</div>
+        <button id="copyBtn" class="copy-btn" type="button">Copy</button>
+      </div>
+      <div id="output">
+        <span class="result-date">---- -- --</span>
+        <span class="result-time">--:--</span>
+      </div>
+    </section>
+    <div id="error" class="error" role="alert"></div>
+    <p class="hint">All times are calculated in UTC. Select a hold time to see when the hold period ends.</p>
+  </main>
+
+  <script>
+    (function () {
+      var startInput = document.getElementById('startTime');
+      var output = document.getElementById('output');
+      var copyBtn = document.getElementById('copyBtn');
+      var error = document.getElementById('error');
+      var holdButtons = document.querySelectorAll('.hold-option');
+      var selectedHours = 9;
+      var latestCopyText = '';
+      var copyTimer = null;
+
+      function pad2(num) {
+        return num < 10 ? '0' + num : String(num);
+      }
+
+      function renderOutput(dateText, timeText, copyValue) {
+        output.innerHTML =
+          '<span class="result-date">' + dateText + '</span>' +
+          '<span class="result-time">' + timeText + '</span>';
+        latestCopyText = copyValue || '';
+      }
+
+      function isValidCalendarDate(year, month, day) {
+        var dt = new Date(Date.UTC(year, month - 1, day));
+        return (
+          dt.getUTCFullYear() === year &&
+          dt.getUTCMonth() === month - 1 &&
+          dt.getUTCDate() === day
+        );
+      }
+
+      function parseTimestamp(raw) {
+        var cleaned = raw.trim().replace(/\s*UTC$/i, '');
+        if (!cleaned) return null;
+
+        var fullMatch = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})[T\s]+(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+        if (fullMatch) {
+          var year = parseInt(fullMatch[1], 10);
+          var month = parseInt(fullMatch[2], 10);
+          var day = parseInt(fullMatch[3], 10);
+          var hour = parseInt(fullMatch[4], 10);
+          var minute = parseInt(fullMatch[5], 10);
+          var second = fullMatch[6] ? parseInt(fullMatch[6], 10) : 0;
+
+          if (!isValidCalendarDate(year, month, day)) return null;
+          if (hour > 23 || minute > 59 || second > 59) return null;
+
+          return {
+            hasDate: true,
+            utcMs: Date.UTC(year, month - 1, day, hour, minute, second)
+          };
+        }
+
+        var timeMatch = cleaned.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+        if (timeMatch) {
+          var h = parseInt(timeMatch[1], 10);
+          var m = parseInt(timeMatch[2], 10);
+          var s = timeMatch[3] ? parseInt(timeMatch[3], 10) : 0;
+          if (h > 23 || m > 59 || s > 59) return null;
+
+          return {
+            hasDate: false,
+            utcMs: Date.UTC(2000, 0, 1, h, m, s)
+          };
+        }
+
+        return null;
+      }
+
+      function formatUtc(utcMs, includeDate) {
+        var dt = new Date(utcMs);
+        var timePart = pad2(dt.getUTCHours()) + ':' + pad2(dt.getUTCMinutes());
+
+        if (includeDate) {
+          var datePart =
+            dt.getUTCFullYear() + '-' +
+            pad2(dt.getUTCMonth() + 1) + '-' +
+            pad2(dt.getUTCDate());
+          renderOutput(datePart, timePart, datePart + ' ' + timePart);
+        } else {
+          renderOutput('---- -- --', timePart, timePart);
+        }
+      }
+
+      function calculate() {
+        error.textContent = '';
+        var raw = startInput.value;
+
+        if (!raw.trim()) {
+          renderOutput('---- -- --', '--:--', '');
+          return;
+        }
+
+        var parsed = parseTimestamp(raw);
+        if (!parsed) {
+          renderOutput('---- -- --', '--:--', '');
+          error.textContent = 'Use format YYYY-MM-DD HH:MM:SS (e.g. 2026-12-19 11:54:08).';
+          return;
+        }
+
+        var resultMs = parsed.utcMs + selectedHours * 3600 * 1000;
+        formatUtc(resultMs, parsed.hasDate);
+      }
+
+      function showCopiedState() {
+        copyBtn.textContent = 'Copied';
+        copyBtn.className = 'copy-btn copied';
+        if (copyTimer) clearTimeout(copyTimer);
+        copyTimer = setTimeout(function () {
+          copyBtn.textContent = 'Copy';
+          copyBtn.className = 'copy-btn';
+        }, 1500);
+      }
+
+      function copyResult() {
+        if (!latestCopyText) return;
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(latestCopyText).then(showCopiedState, fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      }
+
+      function fallbackCopy() {
+        var helper = document.createElement('textarea');
+        helper.value = latestCopyText;
+        helper.setAttribute('readonly', '');
+        helper.style.position = 'fixed';
+        helper.style.opacity = '0';
+        document.body.appendChild(helper);
+        helper.select();
+        try {
+          document.execCommand('copy');
+          showCopiedState();
+        } catch (e) {
+          error.textContent = 'Could not copy automatically. Select the result text to copy.';
+        }
+        document.body.removeChild(helper);
+      }
+
+      function setSelected(target) {
+        selectedHours = parseInt(target.getAttribute('data-hours'), 10);
+        for (var i = 0; i < holdButtons.length; i++) {
+          holdButtons[i].setAttribute('aria-pressed', holdButtons[i] === target ? 'true' : 'false');
+        }
+        calculate();
+      }
+
+      for (var i = 0; i < holdButtons.length; i++) {
+        holdButtons[i].addEventListener('click', function () {
+          setSelected(this);
+        });
+      }
+
+      copyBtn.addEventListener('click', copyResult);
+      startInput.addEventListener('input', calculate);
+      startInput.addEventListener('change', calculate);
+      startInput.addEventListener('paste', function () {
+        setTimeout(calculate, 0);
+      });
+      calculate();
+    })();
+  </script>
+</body>
+</html>
