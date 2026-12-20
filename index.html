@@ -12,6 +12,16 @@
       padding: 24px; background: #22241b; color: #f1efe6;
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
+    .install-trigger {
+      position: fixed; right: 12px; bottom: 20px; z-index: 20;
+      padding: 10px 14px; border-radius: 999px;
+      border: 1px solid #5c5641; background: rgba(20, 24, 19, 0.9);
+      color: #e8dfb9; font: inherit; font-size: 13px; font-weight: 600;
+      cursor: pointer; backdrop-filter: blur(8px); transition: .15s ease;
+    }
+    .install-trigger:hover {
+      border-color: #4fa374; background: #1a3527; color: #ffffff;
+    }
     .app {
       width: min(100%, 480px); padding: 28px; border-radius: 20px;
       background: #1f2219; border: 1px solid #4a4635;
@@ -68,6 +78,31 @@
       margin: 14px 0 0; text-align: right;
       font-size: 10px; color: #6e6752; letter-spacing: .3px;
     }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; display: none; place-items: center;
+      padding: 20px; background: rgba(0, 0, 0, 0.72);
+    }
+    .modal-backdrop.open { display: grid; }
+    .modal {
+      width: min(100%, 640px); max-height: 90vh; overflow: auto;
+      padding: 22px; border-radius: 18px;
+      background: #1b1e16; border: 1px solid #5c5641;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.65);
+    }
+    .modal-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin-bottom: 12px;
+    }
+    .modal-head h2 { margin: 0; font-size: 18px; color: #e8dfb9; }
+    .modal-close {
+      padding: 6px 10px; border-radius: 8px; border: 1px solid #5c5641;
+      background: #141813; color: #f1efe6; font: inherit; cursor: pointer;
+    }
+    .modal p { margin: 0 0 12px; font-size: 13px; color: #c9be9b; line-height: 1.5; }
+    .modal img {
+      display: block; width: 100%; height: auto; border-radius: 12px;
+      border: 1px solid #4a4635;
+    }
     @media (max-width: 360px) {
       .app { padding: 21px; }
       .hold-options { grid-template-columns: repeat(3, 1fr); }
@@ -75,6 +110,8 @@
   </style>
 </head>
 <body>
+  <button id="installBtn" class="install-trigger" type="button">Download as app</button>
+
   <main class="app">
     <h1>Withdrawal Process Calculator</h1>
 
@@ -107,6 +144,17 @@
     <p class="credit">Powered by Nugo</p>
   </main>
 
+  <div id="installModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+    <div class="modal">
+      <div class="modal-head">
+        <h2 id="installTitle">Install as Desktop App</h2>
+        <button id="closeModalBtn" class="modal-close" type="button">Close</button>
+      </div>
+      <p>In Chrome, open the browser menu → <strong>Cast, save, and share</strong> → <strong>Install page as app…</strong>.</p>
+      <img src="How%20to%20app.png" alt="Chrome menu steps to install page as app">
+    </div>
+  </div>
+
   <script>
     (function () {
       var startInput = document.getElementById('startTime');
@@ -114,6 +162,9 @@
       var copyBtn = document.getElementById('copyBtn');
       var error = document.getElementById('error');
       var holdButtons = document.querySelectorAll('.hold-option');
+      var installBtn = document.getElementById('installBtn');
+      var installModal = document.getElementById('installModal');
+      var closeModalBtn = document.getElementById('closeModalBtn');
       var selectedHours = 9;
       var latestCopyText = '';
       var copyTimer = null;
@@ -261,6 +312,18 @@
           setSelected(this);
         });
       }
+
+      installBtn.addEventListener('click', function () {
+        installModal.classList.add('open');
+      });
+      closeModalBtn.addEventListener('click', function () {
+        installModal.classList.remove('open');
+      });
+      installModal.addEventListener('click', function (event) {
+        if (event.target === installModal) {
+          installModal.classList.remove('open');
+        }
+      });
 
       copyBtn.addEventListener('click', copyResult);
       startInput.addEventListener('input', calculate);
